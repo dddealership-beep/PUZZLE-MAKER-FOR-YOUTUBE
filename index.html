@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="ka" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Puzzle Studio — YouTube ვიდეო გენერატორი</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans Georgian & Inter for crisp Georgian typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Noto+Sans+Georgian:wght@400;600;700;900&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for crisp icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Georgian"', '"Inter"', 'sans-serif'],
+                        mono: ['"Space Grotesk"', '"Inter"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #05070c;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        @keyframes floatBg {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(20px, -25px) scale(1.08); }
+        }
+
+        .bg-orb {
+            animation: floatBg 12s infinite ease-in-out;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: translateY(12px) scale(0.95); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .animate-pop {
+            animation: popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        @keyframes answerPulse {
+            0% { transform: scale(0.92); opacity: 0; }
+            60% { transform: scale(1.04); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .animate-answer {
+            animation: answerPulse 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(650px) rotate(720deg); opacity: 0; }
+        }
+
+        .confetti-piece {
+            position: absolute;
+            top: -15px;
+            width: 9px;
+            height: 9px;
+            border-radius: 2px;
+            pointer-events: none;
+            z-index: 40;
+            animation: confettiFall 2.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        /* Aspect Ratio Containers for Recording */
+        .frame-9-16 {
+            width: 100%;
+            max-width: 415px;
+            aspect-ratio: 9 / 16;
+            min-height: 700px;
+        }
+
+        .frame-16-9 {
+            width: 100%;
+            max-width: 860px;
+            aspect-ratio: 16 / 9;
+            min-height: 484px;
+        }
+
+        .stage-glow {
+            box-shadow: 0 0 60px -15px rgba(56, 189, 248, 0.25), 0 25px 50px -12px rgba(0, 0, 0, 0.85);
+        }
+
+        /* Subtle grid background inside video canvas */
+        .video-grid-pattern {
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-500 selection:text-white">
+
+    <!-- Top Studio Navbar -->
+    <header id="topNavbar" class="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500 to-purple-600 flex items-center justify-center shadow-lg shadow-sky-500/25">
+                    <i class="fa-solid fa-brain text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-black text-base sm:text-lg tracking-tight text-white flex items-center gap-2">
+                        Math Puzzle Studio
+                        <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">PRO</span>
+                    </h1>
+                    <p id="appSubtitle" class="text-[11px] text-slate-400">YouTube Shorts & TikTok ვიდეო გენერატორი</p>
+                </div>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                <!-- Language Switcher (KA / EN) -->
+                <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-700/80 shadow-inner" title="Switch Language / ენის შეცვლა">
+                    <button id="langKaBtn" onclick="setLanguage('ka')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500 text-slate-950 shadow">
+                        🇬🇪 KA
+                    </button>
+                    <button id="langEnBtn" onclick="setLanguage('en')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-black transition text-slate-400 hover:text-white">
+                        🇺🇸 EN
+                    </button>
+                </div>
+
+                <!-- Audio Style Selector & Toggle -->
+                <div class="flex items-center bg-slate-900 rounded-xl border border-slate-700/80 p-1 gap-1">
+                    <button id="soundToggleBtn" onclick="toggleAudio()" title="Sound Toggle"
+                        class="px-2.5 py-1 rounded-lg hover:bg-slate-800 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition">
+                        <i id="soundIcon" class="fa-solid fa-volume-high text-sky-400"></i>
+                        <span class="hidden md:inline" id="soundLabel">ხმა</span>
+                    </button>
+                    <select id="soundStyleSelect" onchange="changeSoundStyle(this.value)"
+                        class="bg-slate-950 text-[11px] font-bold text-slate-300 rounded-lg px-2 py-1 border border-slate-800 focus:outline-none focus:border-sky-500">
+                        <option value="clock">Clock Tick</option>
+                        <option value="scifi">Sci-Fi Pulse</option>
+                        <option value="bell">Soft Bell</option>
+                    </select>
+                </div>
+
+                <!-- Safe Zone Overlay Toggle -->
+                <button id="safeZoneBtn" onclick="toggleSafeZone()" title="YouTube Shorts / TikTok UI Safe Zone Guide"
+                    class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 text-xs font-bold flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-border-all text-amber-400"></i>
+                    <span id="safeZoneLabel" class="hidden sm:inline">Safe Zone</span>
+                </button>
+
+                <!-- Aspect Ratio Switcher -->
+                <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-700/80">
+                    <button id="ratio916Btn" onclick="setAspectRatio('9:16')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-950 shadow">
+                        <i class="fa-solid fa-mobile-screen mr-1"></i> 9:16
+                    </button>
+                    <button id="ratio169Btn" onclick="setAspectRatio('16:9')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
+                        <i class="fa-solid fa-desktop mr-1"></i> 16:9
+                    </button>
+                </div>
+
+                <!-- Direct Video Export Button -->
+                <button id="directRecordBtn" onclick="toggleDirectVideoExport()"
+                    class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/30 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-circle-dot text-rose-300"></i>
+                    <span id="directRecordLabel">ვიდეოს ჩაწერა</span>
+                </button>
+
+                <!-- Enter Clean Record Mode -->
+                <button onclick="enterRecordMode()"
+                    class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white font-bold text-xs shadow-lg shadow-rose-600/30 flex items-center gap-2 transition transform active:scale-95">
+                    <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+                    <span id="recordModeBtnLabel">სუფთა ეკრანი</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Floating Exit Record Mode Helper (Visible ONLY on hover/tap in Record Mode) -->
+    <div id="recordExitBar" class="hidden fixed top-4 right-4 z-50 flex items-center gap-2 opacity-25 hover:opacity-100 focus-within:opacity-100 transition-opacity duration-300 bg-slate-900/90 backdrop-blur-md px-3 py-2 rounded-2xl border border-slate-700 shadow-2xl">
+        <button onclick="restartSequence()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate-right"></i> <span id="recRestartLabel">თავიდან</span>
+        </button>
+        <button onclick="generateAndRun()" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-1.5">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> <span id="recNextLabel">შემდეგი</span>
+        </button>
+        <button onclick="exitRecordMode()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5">
+            <i class="fa-solid fa-compress"></i> <span id="recExitLabel">გამოსვლა (ESC)</span>
+        </button>
+    </div>
+
+    <!-- Main Workspace -->
+    <main id="mainWorkspace" class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Control Panel (Hidden in Record Mode) -->
+        <aside id="controlPanel" class="lg:col-span-5 space-y-4 bg-slate-900/60 border border-slate-800/90 rounded-3xl p-5 backdrop-blur-sm shadow-xl max-h-[88vh] overflow-y-auto">
+            
+            <!-- Category Tabs (7 Categories) -->
+            <div>
+                <label id="lblCategory" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                    1. აირჩიეთ პაზლის ტიპი (7 კატეგორია)
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="selectCategory('emoji')" id="tab-emoji"
+                        class="cat-tab p-2.5 rounded-2xl border text-left transition flex items-center gap-2 bg-sky-500/15 border-sky-500 text-white">
+                        <span class="text-lg">🍎</span>
+                        <div>
+                            <div id="catEmojiTitle" class="font-bold text-xs">სიმბოლოები</div>
+                            <div id="catEmojiSub" class="text-[10px] text-slate-400">ვიზუალური განტოლება</div>
+                        </div>
+                    </button>
+
+                    <button onclick="selectCategory('sequence')" id="tab-sequence"
+                        class="cat-tab p-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800/60 text-left transition flex items-center gap-2 text-slate-300">
+                        <span class="text-lg">🔢</span>
+                        <div>
+                            <div id="catSeqTitle" class="font-bold text-xs">მიმდევრობა</div>
+                            <div id="catSeqSub" class="text-[10px] text-slate-400">ლოგიკური რიცხვები</div>
+                        </div>
+                    </button>
+
+                    <button onclick="selectCategory('pattern')" id="tab-pattern"
+                        class="cat-tab p-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800/60 text-left transition flex items-center gap-2 text-slate-300">
+                        <span class="text-lg">🧠</span>
+                        <div>
+                            <div id="catPatTitle" class="font-bold text-xs">ლოგიკა / ტრიუკი</div>
+                            <div id="catPatSub" class="text-[10px] text-slate-400">უჩვეულო გამოთვლა</div>
+                        </div>
+                    </button>
+
+                    <button onclick="selectCategory('operator')" id="tab-operator"
+                        class="cat-tab p-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800/60 text-left transition flex items-center gap-2 text-slate-300">
+                        <span class="text-lg">➗</span>
+                        <div>
+                            <div id="catOpTitle" class="font-bold text-xs">გამოტოვებული ნიშანი</div>
+                            <div id="catOpSub" class="text-[10px] text-slate-400">+ − × ÷ გამოცნობა</div>
+                        </div>
+                    </button>
+
+                    <button onclick="selectCategory('grid')" id="tab-grid"
+                        class="cat-tab p-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800/60 text-left transition flex items-center gap-2 text-slate-300">
+                        <span class="text-lg">💠</span>
+                        <div>
+                            <div id="catGridTitle" class="font-bold text-xs">მაგიური ცხრილი</div>
+                            <div id="catGridSub" class="text-[10px] text-slate-400">3×3 რიცხვების ბადე</div>
+                        </div>
+                    </button>
+
+                    <button onclick="selectCategory('quiz')" id="tab-quiz"
+                        class="cat-tab p-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800/60 text-left transition flex items-center gap-2 text-slate-300">
+                        <span class="text-lg">🅰️</span>
+                        <div>
+                            <div id="catQuizTitle" class="font-bold text-xs">A/B/C/D ტესტი</div>
+                            <div id="catQuizSub" class="text-[10px] text-slate-400">4 სავარაუდო პასუხი</div>
+                        </div>
+                    </button>
+
+                    <button onclick="selectCategory('custom')" id="tab-custom"
+                        class="cat-tab col-span-2 p-2.5 rounded-2xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800/60 text-left transition flex items-center justify-center gap-2 text-slate-300">
+                        <span class="text-lg">✍️</span>
+                        <div>
+                            <div id="catCusTitle" class="font-bold text-xs">საკუთარი პაზლი (ხელით შეყვანა + A/B/C/D)</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Difficulty & Auto-Series Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label id="lblDifficulty" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                        2. სირთულის დონე
+                    </label>
+                    <div class="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        <button onclick="setDifficulty('easy')" id="diff-easy" class="diff-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">მარტივი</button>
+                        <button onclick="setDifficulty('medium')" id="diff-medium" class="diff-btn py-1.5 rounded-lg text-[11px] font-bold bg-sky-500 text-slate-950 transition">საშუალო</button>
+                        <button onclick="setDifficulty('hard')" id="diff-hard" class="diff-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">რთული</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label id="lblSeries" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                        3. ავტო-სერია (ბევრი პაზლი)
+                    </label>
+                    <div class="grid grid-cols-3 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        <button onclick="setSeriesMode(1)" id="ser-1" class="ser-btn py-1.5 rounded-lg text-[11px] font-bold bg-purple-600 text-white transition">1× სოლო</button>
+                        <button onclick="setSeriesMode(3)" id="ser-3" class="ser-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">3× სერია</button>
+                        <button onclick="setSeriesMode(5)" id="ser-5" class="ser-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">5× სერია</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Custom Puzzle Editor (Shown only when 'custom' tab is active) -->
+            <div id="customEditorBox" class="hidden space-y-2.5 p-3.5 rounded-2xl bg-slate-950/90 border border-purple-500/40">
+                <div class="flex items-center justify-between">
+                    <span id="customBoxTitle" class="text-xs font-bold text-purple-300 uppercase tracking-wider">შეიყვანეთ თქვენი პაზლი</span>
+                    <button id="customExampleBtn" onclick="fillCustomExample(true)" class="text-xs text-sky-400 hover:underline">მაგალითის ჩასმა</button>
+                </div>
+                <div>
+                    <label id="customLinesLbl" class="block text-[11px] text-slate-400 mb-1">პირობის ხაზები (თითო ხაზზე ერთი განტოლება):</label>
+                    <textarea id="customLinesInput" rows="3"
+                        class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500 font-semibold"></textarea>
+                </div>
+                <div>
+                    <label id="customStepsLbl" class="block text-[11px] text-slate-400 mb-1">ამოხსნის ნაბიჯები:</label>
+                    <textarea id="customStepsInput" rows="2"
+                        class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label id="customAnsLbl" class="block text-[11px] text-slate-400 mb-1">სწორი პასუხი:</label>
+                        <input id="customAnswerInput" type="text" value="23"
+                            class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs font-bold text-emerald-400 focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label id="customOptionsLbl" class="block text-[11px] text-slate-400 mb-1">A/B/C/D (არასავალდებულო):</label>
+                        <input id="customOptionsInput" type="text" placeholder="19, 23, 28, 31"
+                            class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+                    </div>
+                </div>
+                <button id="customApplyBtn" onclick="applyCustomPuzzle()"
+                    class="w-full py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition">
+                    პაზლის განახლება
+                </button>
+            </div>
+
+            <!-- Hook Text & Channel Branding -->
+            <div class="space-y-2.5">
+                <div>
+                    <label id="lblHook" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                        4. ვიდეოს სათაური (Hook)
+                    </label>
+                    <input id="hookTextInput" type="text" oninput="updateHookDisplay()"
+                        value="მხოლოდ 2% პოულობს სწორ პასუხს! 🧠"
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700/90 px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500 mb-1.5">
+                    <div id="hookPresetsContainer" class="flex flex-wrap gap-1.5">
+                        <!-- Dynamic presets populated per language -->
+                    </div>
+                </div>
+
+                <!-- Branding & CTA -->
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label id="lblWatermark" class="block text-[11px] font-bold text-slate-400 mb-1">არხის სახელი (Watermark)</label>
+                        <input id="watermarkInput" type="text" oninput="updateBrandingDisplay()" value="@MathPuzzleStudio"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-sky-300 font-semibold focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label id="lblCta" class="block text-[11px] font-bold text-slate-400 mb-1">ბოლო მოწოდება (CTA)</label>
+                        <input id="ctaInput" type="text" oninput="updateBrandingDisplay()" value="გამოიწერე არხი 🔔"
+                            class="w-full rounded-xl bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-emerald-300 font-semibold focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visual Stage Theme Presets (6 Themes) -->
+            <div>
+                <label id="lblTheme" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    5. ვიდეოს ფონის თემა
+                </label>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                    <button onclick="setStageTheme('cyber')" id="thm-cyber" class="thm-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold bg-sky-500 text-slate-950 transition">Cyber</button>
+                    <button onclick="setStageTheme('purple')" id="thm-purple" class="thm-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">Neon</button>
+                    <button onclick="setStageTheme('gold')" id="thm-gold" class="thm-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">Gold</button>
+                    <button onclick="setStageTheme('matrix')" id="thm-matrix" class="thm-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">Matrix</button>
+                    <button onclick="setStageTheme('crimson')" id="thm-crimson" class="thm-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">Sunset</button>
+                    <button onclick="setStageTheme('dark')" id="thm-dark" class="thm-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">Clean</button>
+                </div>
+            </div>
+
+            <!-- Timer & Animation Speed Settings -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label id="lblTimer" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                        6. ტაიმერის დრო
+                    </label>
+                    <div class="grid grid-cols-5 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        <button onclick="setTimerDuration(5)" id="dur-5" class="dur-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">5s</button>
+                        <button onclick="setTimerDuration(10)" id="dur-10" class="dur-btn py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition">10s</button>
+                        <button onclick="setTimerDuration(15)" id="dur-15" class="dur-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">15s</button>
+                        <button onclick="setTimerDuration(30)" id="dur-30" class="dur-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">30s</button>
+                        <button onclick="setTimerDuration(60)" id="dur-60" class="dur-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">1m</button>
+                    </div>
+                    <div class="mt-1.5 flex items-center gap-1.5">
+                        <input id="customTimerInput" type="number" min="3" max="600" placeholder="წმ / sec"
+                            onchange="applyCustomTimerInput()"
+                            class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+                        <button id="customTimerBtn" onclick="applyCustomTimerInput()"
+                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300 transition shrink-0">
+                            OK
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label id="lblSpeed" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                        7. ამოხსნის სიჩქარე
+                    </label>
+                    <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        <button onclick="setRevealSpeed(1)" id="spd-1" class="spd-btn py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white transition">ნორმალური</button>
+                        <button onclick="setRevealSpeed(0.6)" id="spd-fast" class="spd-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">სწრაფი</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Primary Action Buttons -->
+            <div class="pt-1 space-y-2">
+                <button onclick="startFreshRun()"
+                    class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-black text-sm shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 transition transform active:scale-[0.98]">
+                    <i class="fa-solid fa-shuffle"></i>
+                    <span id="btnGenerateLabel">ახალი პაზლის გენერაცია</span>
+                </button>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="startAnimationSequence()"
+                        class="py-2.5 px-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-play"></i>
+                        <span id="btnStartAnimLabel">გაშვება</span>
+                    </button>
+
+                    <button onclick="revealImmediately()"
+                        class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-eye"></i>
+                        <span id="btnRevealNowLabel">პასუხი</span>
+                    </button>
+
+                    <button onclick="captureThumbnailPNG()"
+                        class="py-2.5 px-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold text-xs border border-amber-500/40 flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-camera"></i>
+                        <span id="btnThumbLabel">ქავერი PNG</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Creator Toast / Status Message -->
+            <div id="creatorToast" class="hidden p-3 rounded-2xl bg-sky-500/15 border border-sky-500/40 text-xs text-sky-200 font-semibold flex items-center gap-2">
+                <i class="fa-solid fa-circle-check text-sky-400"></i>
+                <span id="creatorToastText"></span>
+            </div>
+        </aside>
+
+        <!-- Right Video Preview & Recording Stage -->
+        <section id="stageColumn" class="lg:col-span-7 flex flex-col items-center justify-center w-full">
+            
+            <!-- THE RECORDING CANVAS / VIDEO FRAME -->
+            <div id="videoStage" class="frame-9-16 relative rounded-[2.25rem] bg-[#090d16] border-2 border-slate-700/80 stage-glow video-grid-pattern overflow-hidden flex flex-col justify-between p-5 sm:p-6 shadow-2xl transition-all duration-500">
+                
+                <!-- Decorative Ambient Glowing Orbs -->
+                <div id="orb1" class="bg-orb pointer-events-none absolute -top-20 -left-20 w-64 h-64 rounded-full bg-sky-500/15 blur-3xl"></div>
+                <div id="orb2" class="bg-orb pointer-events-none absolute -bottom-24 -right-20 w-72 h-72 rounded-full bg-purple-600/20 blur-3xl" style="animation-delay: -5s;"></div>
+
+                <!-- Safe Zone Overlay Guide -->
+                <div id="safeZoneOverlay" class="hidden pointer-events-none absolute inset-0 z-30 border-4 border-dashed border-amber-400/50 rounded-[2.1rem]">
+                    <div class="absolute top-3 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded bg-amber-500/90 text-slate-950 text-[10px] font-black uppercase">
+                        Safe Zone Guide
+                    </div>
+                    <!-- Right side Shorts/TikTok action buttons zone -->
+                    <div class="absolute right-2 bottom-28 w-12 h-56 rounded-2xl bg-rose-500/20 border border-rose-400/60 flex flex-col items-center justify-around py-3 text-rose-300 text-xs">
+                        <i class="fa-solid fa-heart"></i>
+                        <i class="fa-solid fa-comment-dots"></i>
+                        <i class="fa-solid fa-share"></i>
+                    </div>
+                    <!-- Bottom caption & music bar zone -->
+                    <div class="absolute bottom-2 inset-x-3 h-20 rounded-2xl bg-rose-500/20 border border-rose-400/60 flex items-center justify-center text-[10px] font-bold text-rose-200 uppercase tracking-wider">
+                        YouTube Shorts / TikTok Title & Caption Area
+                    </div>
+                </div>
+
+                <!-- TOP SECTION: Hook Header & Series/Difficulty Badges -->
+                <div class="relative z-10 text-center space-y-2">
+                    <div class="flex items-center justify-center gap-2 flex-wrap">
+                        <div id="badgePill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 border border-sky-500/40 shadow-md">
+                            <span id="badgeDot" class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                            <span id="categoryBadgeText" class="text-[10px] font-extrabold uppercase tracking-widest text-sky-300">IQ გამოწვევა</span>
+                        </div>
+                        <div id="seriesCounterPill" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-600/90 border border-purple-300/40 text-[10px] font-black text-white shadow">
+                            <span id="seriesCounterText">1 / 3</span>
+                        </div>
+                    </div>
+
+                    <h2 id="stageHookText" class="text-lg sm:text-2xl font-black leading-snug text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] px-1">
+                        მხოლოდ 2% პოულობს სწორ პასუხს! 🧠
+                    </h2>
+                </div>
+
+                <!-- MIDDLE SECTION: Puzzle Equations / Grid / Quiz Options -->
+                <div id="puzzleBoard" class="relative z-10 my-auto py-2 flex flex-col justify-center gap-2.5">
+                    <!-- Dynamic Puzzle Lines Injected Here -->
+                </div>
+
+                <!-- BOTTOM SECTION: Countdown Timer OR Step-by-Step Solution + Watermark -->
+                <div class="relative z-10 flex flex-col justify-end gap-2">
+                    
+                    <!-- Phase 1: Countdown Timer Box -->
+                    <div id="timerContainer" class="bg-slate-900/90 border border-slate-700/90 rounded-2xl p-3.5 backdrop-blur-md shadow-xl transition-all duration-300">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                                <i class="fa-solid fa-hourglass-half text-amber-400 animate-spin" style="animation-duration: 3s;"></i>
+                                <span id="timerStatusLabel">დაწერე პასუხი კომენტარებში!</span>
+                            </span>
+                            <span id="timerNumberDisplay" class="font-mono text-2xl font-black text-sky-400">10s</span>
+                        </div>
+                        <!-- Smooth Progress Bar -->
+                        <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                            <div id="timerProgressBar" class="h-full rounded-full bg-gradient-to-r from-sky-400 via-purple-500 to-rose-500 transition-all duration-100 ease-linear" style="width: 100%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Phase 2: Step-by-Step Solution & Final Answer Box -->
+                    <div id="solutionContainer" class="hidden bg-slate-900/95 border-2 border-emerald-500/60 rounded-2xl p-3.5 backdrop-blur-md shadow-2xl space-y-2">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+                            <span class="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-lightbulb"></i> <span id="solutionHeaderLabel">ამოხსნა:</span>
+                            </span>
+                            <span id="subscribeCtaLabel" class="text-[11px] text-slate-300 font-bold">გამოიწერე არხი 🔔</span>
+                        </div>
+
+                        <!-- Animated Calculation Steps -->
+                        <div id="solutionStepsList" class="space-y-1 text-xs sm:text-sm font-bold text-slate-200">
+                            <!-- Steps injected here -->
+                        </div>
+
+                        <!-- Highlighted Final Answer -->
+                        <div id="finalAnswerBanner" class="hidden pt-0.5">
+                            <div class="animate-answer w-full py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-lg sm:text-xl text-center shadow-lg shadow-emerald-500/30 flex items-center justify-center gap-2">
+                                <span id="finalAnswerPrefix">სწორი პასუხია:</span>
+                                <span id="finalAnswerValue" class="underline decoration-2 underline-offset-4">16</span>
+                                <span>✅</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Subtle Channel Watermark Footer inside Frame -->
+                    <div class="flex items-center justify-between px-2 pt-0.5 text-[10px] font-bold tracking-wider text-slate-400/80">
+                        <span id="stageWatermarkDisplay">@MathPuzzleStudio</span>
+                        <span id="stageDifficultyTag" class="uppercase text-sky-400/80">IQ CHALLENGE</span>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Subtle Status Footer below stage (Hidden in Record Mode) -->
+            <div id="stageHelperText" class="mt-3 text-xs text-slate-500 flex flex-wrap items-center justify-center gap-3">
+                <span><i class="fa-solid fa-circle-info text-sky-400 mr-1"></i> <span id="formatPrefixLabel">ფორმატი:</span> <strong id="currentFormatLabel" class="text-slate-300">9:16 ვერტიკალური</strong></span>
+                <span>•</span>
+                <span><span id="statusPrefixLabel">სტატუსი:</span> <strong id="playbackStateLabel" class="text-emerald-400">მზადაა</strong></span>
+                <span>•</span>
+                <span class="text-slate-400">[Space = თავიდან | N = შემდეგი | ESC = გამოსვლა]</span>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        /**
+         * =========================================================================
+         * MATH PUZZLE STUDIO - PRO CREATOR EDITION (BILINGUAL KA / EN)
+         * =========================================================================
+         */
+
+        // --- BILINGUAL DICTIONARY ---
+        const i18n = {
+            ka: {
+                appSubtitle: 'YouTube Shorts & TikTok ვიდეო გენერატორი',
+                soundOn: 'ხმა',
+                soundOff: 'უხმო',
+                safeZone: 'Safe Zone',
+                directRecord: 'ვიდეოს ჩაწერა',
+                directRecordStop: 'ჩაწერის შეწყვეტა',
+                recordMode: 'სუფთა ეკრანი',
+                recRestart: 'თავიდან',
+                recNext: 'შემდეგი',
+                recExit: 'გამოსვლა (ESC)',
+                lblCategory: '1. აირჩიეთ პაზლის ტიპი (7 კატეგორია)',
+                catEmojiTitle: 'სიმბოლოები',
+                catEmojiSub: 'ვიზუალური განტოლება',
+                catSeqTitle: 'მიმდევრობა',
+                catSeqSub: 'ლოგიკური რიცხვები',
+                catPatTitle: 'ლოგიკა / ტრიუკი',
+                catPatSub: 'უჩვეულო გამოთვლა',
+                catOpTitle: 'გამოტოვებული ნიშანი',
+                catOpSub: '+ − × ÷ გამოცნობა',
+                catGridTitle: 'მაგიური ცხრილი',
+                catGridSub: '3×3 რიცხვების ბადე',
+                catQuizTitle: 'A/B/C/D ტესტი',
+                catQuizSub: '4 სავარაუდო პასუხი',
+                catCusTitle: 'საკუთარი პაზლი (ხელით შეყვანა + A/B/C/D)',
+                lblDifficulty: '2. სირთულის დონე',
+                diffEasy: 'მარტივი',
+                diffMedium: 'საშუალო',
+                diffHard: 'რთული',
+                lblSeries: '3. ავტო-სერია (ბევრი პაზლი)',
+                ser1: '1× სოლო',
+                ser3: '3× სერია',
+                ser5: '5× სერია',
+                customBoxTitle: 'შეიყვანეთ თქვენი პაზლი',
+                customExampleBtn: 'მაგალითის ჩასმა',
+                customLinesLbl: 'პირობის ხაზები (თითო ხაზზე ერთი განტოლება):',
+                customStepsLbl: 'ამოხსნის ნაბიჯები:',
+                customAnsLbl: 'სწორი პასუხი:',
+                customOptionsLbl: 'A/B/C/D (არასავალდებულო):',
+                customApplyBtn: 'პაზლის განახლება',
+                lblHook: '4. ვიდეოს სათაური (Hook)',
+                lblWatermark: 'არხის სახელი (Watermark)',
+                lblCta: 'ბოლო მოწოდება (CTA)',
+                defaultHook: 'მხოლოდ 2% პოულობს სწორ პასუხს! 🧠',
+                diffHooks: {
+                    easy: '90% პოულობს პასუხს! შეამოწმე თავი ⚡',
+                    medium: 'მხოლოდ 2% პოულობს სწორ პასუხს! 🧠',
+                    hard: 'IQ 140+ გენიოსების გამოწვევა! 🔥'
+                },
+                hookPresets: [
+                    { short: 'მხოლოდ 2%...', full: 'მხოლოდ 2% პოულობს სწორ პასუხს! 🧠' },
+                    { short: '10 წამში?', full: 'შეგიძლია ამოხსნა 10 წამში? ⏱️' },
+                    { short: '99% ცდება!', full: '99% უშვებს ამ შეცდომას! ⚠️' },
+                    { short: 'IQ ტესტი 🔥', full: 'გამოიცანი პასუხი — IQ ტესტი! 🔥' }
+                ],
+                lblTheme: '5. ვიდეოს ფონის თემა',
+                lblTimer: '6. ტაიმერის დრო',
+                customTimerPlaceholder: 'სხვა (წმ)...',
+                lblSpeed: '7. ამოხსნის სიჩქარე',
+                spdNormal: 'ნორმალური',
+                spdFast: 'სწრაფი',
+                btnGenerate: 'ახალი პაზლის გენერაცია',
+                btnStartAnim: 'გაშვება',
+                btnRevealNow: 'პასუხი',
+                btnThumb: 'ქავერი PNG',
+                timerPrompt: 'დაწერე პასუხი კომენტარებში!',
+                timerUrgent: 'დრო იწურება! ⏳',
+                solutionHeader: 'ამოხსნა:',
+                subscribeCta: 'გამოიწერე არხი 🔔',
+                finalAnswerPrefix: 'სწორი პასუხია:',
+                formatPrefix: 'ფორმატი:',
+                format916: '9:16 ვერტიკალური (Shorts)',
+                format169: '16:9 ჰორიზონტალური (YouTube)',
+                statusPrefix: 'სტატუსი:',
+                statusReady: 'მზადაა',
+                statusCounting: 'მიმდინარეობს ათვლა...',
+                statusRevealing: 'პასუხის ჩვენება',
+                statusDone: 'დასრულებულია ✅',
+                customBadge: 'სპეციალური გამოწვევა',
+                customDefaultStep: (ans) => `სწორი გამოთვლით ვიღებთ: ${ans}`,
+                toastThumbSaved: 'ქავერის სურათი (PNG) წარმატებით შეინახა!',
+                toastRecStarted: 'აირჩიეთ ეს ფანჯარა/ეკრანი ჩასაწერად. ვიდეო ავტომატურად ჩამოიტვირთება!',
+                toastRecSaved: 'ვიდეო ფაილი (.webm) წარმატებით შეინახა!'
+            },
+            en: {
+                appSubtitle: 'YouTube Shorts & TikTok Video Generator',
+                soundOn: 'Sound',
+                soundOff: 'Muted',
+                safeZone: 'Safe Zone',
+                directRecord: 'Record Video',
+                directRecordStop: 'Stop & Save',
+                recordMode: 'Clean Stage',
+                recRestart: 'Restart',
+                recNext: 'Next Puzzle',
+                recExit: 'Exit (ESC)',
+                lblCategory: '1. Choose Puzzle Type (7 Categories)',
+                catEmojiTitle: 'Emoji Math',
+                catEmojiSub: 'Visual Equations',
+                catSeqTitle: 'Sequences',
+                catSeqSub: 'Number Patterns',
+                catPatTitle: 'Logic / Tricks',
+                catPatSub: 'Viral Brain Teasers',
+                catOpTitle: 'Missing Operator',
+                catOpSub: 'Guess + − × ÷',
+                catGridTitle: 'Magic Grid',
+                catGridSub: '3×3 Number Matrix',
+                catQuizTitle: 'A/B/C/D Quiz',
+                catQuizSub: '4 Multiple Choices',
+                catCusTitle: 'Custom Puzzle (Manual Input + A/B/C/D)',
+                lblDifficulty: '2. Difficulty Level',
+                diffEasy: 'Easy',
+                diffMedium: 'Medium',
+                diffHard: 'Hard',
+                lblSeries: '3. Auto-Series (Multi-Puzzle)',
+                ser1: '1× Solo',
+                ser3: '3× Series',
+                ser5: '5× Series',
+                customBoxTitle: 'Enter Your Custom Puzzle',
+                customExampleBtn: 'Load Example',
+                customLinesLbl: 'Puzzle Lines (one equation per line):',
+                customStepsLbl: 'Solution Steps:',
+                customAnsLbl: 'Correct Answer:',
+                customOptionsLbl: 'A/B/C/D Options (optional):',
+                customApplyBtn: 'Update Puzzle',
+                lblHook: '4. Video Title (Hook)',
+                lblWatermark: 'Channel Handle (Watermark)',
+                lblCta: 'End Call-To-Action (CTA)',
+                defaultHook: 'GUESS THE ANSWER! Only 2% Succeed 🧠',
+                diffHooks: {
+                    easy: '90% Can Solve This Warm-Up! ⚡',
+                    medium: 'GUESS THE ANSWER! Only 2% Succeed 🧠',
+                    hard: 'IQ 140+ GENIUS CHALLENGE! 🔥'
+                },
+                hookPresets: [
+                    { short: 'Only 2%...', full: 'GUESS THE ANSWER! Only 2% Succeed 🧠' },
+                    { short: 'In 10 Secs?', full: 'Can You Solve This in 10 Seconds? ⏱️' },
+                    { short: '99% Fail!', full: '99% Make This Simple Mistake! ⚠️' },
+                    { short: 'IQ Test 🔥', full: 'Test Your IQ Right Now! 🔥' }
+                ],
+                lblTheme: '5. Video Stage Theme',
+                lblTimer: '6. Countdown Timer',
+                customTimerPlaceholder: 'Custom (sec)...',
+                lblSpeed: '7. Reveal Speed',
+                spdNormal: 'Normal',
+                spdFast: 'Fast',
+                btnGenerate: 'Generate New Puzzle',
+                btnStartAnim: 'Play',
+                btnRevealNow: 'Answer',
+                btnThumb: 'Cover PNG',
+                timerPrompt: 'Comment your answer below! 👇',
+                timerUrgent: 'Time is almost up! ⏳',
+                solutionHeader: 'SOLUTION:',
+                subscribeCta: 'Subscribe for more 🔔',
+                finalAnswerPrefix: 'CORRECT ANSWER:',
+                formatPrefix: 'Format:',
+                format916: '9:16 Vertical (Shorts)',
+                format169: '16:9 Landscape (YouTube)',
+                statusPrefix: 'Status:',
+                statusReady: 'Ready',
+                statusCounting: 'Counting down...',
+                statusRevealing: 'Revealing solution...',
+                statusDone: 'Completed ✅',
+                customBadge: 'SPECIAL CHALLENGE',
+                customDefaultStep: (ans) => `Following order of operations gives: ${ans}`,
+                toastThumbSaved: 'Thumbnail PNG image saved!',
+                toastRecStarted: 'Select this tab/window to record. Video downloads automatically when stopped!',
+                toastRecSaved: 'Video file (.webm) saved successfully!'
+            }
+        };
+
+        // --- APPLICATION STATE ---
+        const state = {
+            lang: 'ka',               // 'ka' | 'en'
+            category: 'emoji',        // 'emoji' | 'sequence' | 'pattern' | 'operator' | 'grid' | 'quiz' | 'custom'
+            difficulty: 'medium',     // 'easy' | 'medium' | 'hard'
+            seriesTotal: 1,           // 1 | 3 | 5
+            seriesCurrent: 1,
+            aspectRatio: '9:16',      // '9:16' | '16:9'
+            stageTheme: 'cyber',      // 'cyber' | 'purple' | 'gold' | 'matrix' | 'crimson' | 'dark'
+            timerDuration: 10,        // seconds
+            revealSpeed: 1,           // 1 = normal, 0.6 = fast
+            soundEnabled: true,
+            soundStyle: 'clock',      // 'clock' | 'scifi' | 'bell'
+            safeZoneVisible: false,
+            isRecordMode: false,
+            currentPuzzle: null,
+            timerInterval: null,
+            revealTimeouts: [],
+            mediaRecorder: null,
+            recordedChunks: []
+        };
+
+        // --- WEB AUDIO API SOUND SYNTHESIZER ---
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTone(freq, type = 'sine', duration = 0.1, volume = 0.12, delay = 0) {
+            if (!state.soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+                gain.gain.setValueAtTime(0.001, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(volume, audioCtx.currentTime + delay + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration + 0.02);
+            } catch (e) {}
+        }
+
+        function playTickSound(isUrgent = false) {
+            if (state.soundStyle === 'scifi') {
+                playTone(isUrgent ? 980 : 420, 'sawtooth', 0.08, isUrgent ? 0.11 : 0.06);
+            } else if (state.soundStyle === 'bell') {
+                playTone(isUrgent ? 1174.66 : 783.99, 'sine', 0.18, isUrgent ? 0.14 : 0.08);
+            } else {
+                playTone(isUrgent ? 880 : 540, 'triangle', 0.07, isUrgent ? 0.15 : 0.09);
+            }
+        }
+
+        function playStepPopSound() {
+            playTone(640, 'sine', 0.12, 0.12);
+        }
+
+        function playSuccessChime() {
+            playTone(523.25, 'triangle', 0.25, 0.16, 0.00);
+            playTone(659.25, 'triangle', 0.25, 0.16, 0.09);
+            playTone(783.99, 'triangle', 0.30, 0.16, 0.18);
+            playTone(1046.50, 'sine', 0.55, 0.20, 0.27);
+        }
+
+        function changeSoundStyle(style) {
+            state.soundStyle = style;
+            playTickSound(false);
+        }
+
+        function toggleAudio() {
+            state.soundEnabled = !state.soundEnabled;
+            const t = i18n[state.lang];
+            const icon = document.getElementById('soundIcon');
+            const label = document.getElementById('soundLabel');
+            if (state.soundEnabled) {
+                initAudio();
+                playStepPopSound();
+                icon.className = 'fa-solid fa-volume-high text-sky-400';
+                label.textContent = t.soundOn;
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark text-rose-400';
+                label.textContent = t.soundOff;
+            }
+        }
+
+        function toggleSafeZone() {
+            state.safeZoneVisible = !state.safeZoneVisible;
+            const overlay = document.getElementById('safeZoneOverlay');
+            const btn = document.getElementById('safeZoneBtn');
+            if (state.safeZoneVisible) {
+                overlay.classList.remove('hidden');
+                btn.classList.add('border-amber-400', 'bg-amber-500/15', 'text-amber-300');
+            } else {
+                overlay.classList.add('hidden');
+                btn.classList.remove('border-amber-400', 'bg-amber-500/15', 'text-amber-300');
+            }
+        }
+
+        function showCreatorToast(msg) {
+            const box = document.getElementById('creatorToast');
+            const txt = document.getElementById('creatorToastText');
+            txt.textContent = msg;
+            box.classList.remove('hidden');
+            setTimeout(() => box.classList.add('hidden'), 4500);
+        }
+
+        // --- CONFETTI CELEBRATION ---
+        function spawnConfettiBurst() {
+            const stage = document.getElementById('videoStage');
+            const colors = ['#38bdf8', '#a855f7', '#10b981', '#f59e0b', '#f43f5e', '#fde047'];
+            for (let i = 0; i < 34; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.left = `${randInt(8, 92)}%`;
+                piece.style.backgroundColor = colors[randInt(0, colors.length - 1)];
+                piece.style.animationDelay = `${(Math.random() * 0.35).toFixed(2)}s`;
+                piece.style.width = `${randInt(6, 11)}px`;
+                piece.style.height = `${randInt(6, 11)}px`;
+                stage.appendChild(piece);
+                setTimeout(() => piece.remove(), 2600);
+            }
+        }
+
+        // --- LANGUAGE SWITCHER ---
+        function setLanguage(lang) {
+            if (state.lang === lang) return;
+            const prevLang = state.lang;
+            state.lang = lang;
+            document.documentElement.lang = lang;
+
+            const kaBtn = document.getElementById('langKaBtn');
+            const enBtn = document.getElementById('langEnBtn');
+
+            if (lang === 'ka') {
+                kaBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500 text-slate-950 shadow';
+                enBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-black transition text-slate-400 hover:text-white';
+            } else {
+                enBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-black transition bg-emerald-500 text-slate-950 shadow';
+                kaBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-black transition text-slate-400 hover:text-white';
+            }
+
+            applyTranslations(prevLang);
+
+            if (state.category === 'custom') {
+                fillCustomExample(false);
+                applyCustomPuzzle();
+            } else if (state.currentPuzzle) {
+                renderPuzzleOnStage();
+                startAnimationSequence();
+            } else {
+                generateNewPuzzle();
+            }
+        }
+
+        function applyTranslations(prevLang = null) {
+            const t = i18n[state.lang];
+
+            document.getElementById('appSubtitle').textContent = t.appSubtitle;
+            document.getElementById('soundLabel').textContent = state.soundEnabled ? t.soundOn : t.soundOff;
+            document.getElementById('safeZoneLabel').textContent = t.safeZone;
+            document.getElementById('directRecordLabel').textContent = state.mediaRecorder ? t.directRecordStop : t.directRecord;
+            document.getElementById('recordModeBtnLabel').textContent = t.recordMode;
+            document.getElementById('recRestartLabel').textContent = t.recRestart;
+            document.getElementById('recNextLabel').textContent = t.recNext;
+            document.getElementById('recExitLabel').textContent = t.recExit;
+
+            document.getElementById('lblCategory').textContent = t.lblCategory;
+            document.getElementById('catEmojiTitle').textContent = t.catEmojiTitle;
+            document.getElementById('catEmojiSub').textContent = t.catEmojiSub;
+            document.getElementById('catSeqTitle').textContent = t.catSeqTitle;
+            document.getElementById('catSeqSub').textContent = t.catSeqSub;
+            document.getElementById('catPatTitle').textContent = t.catPatTitle;
+            document.getElementById('catPatSub').textContent = t.catPatSub;
+            document.getElementById('catOpTitle').textContent = t.catOpTitle;
+            document.getElementById('catOpSub').textContent = t.catOpSub;
+            document.getElementById('catGridTitle').textContent = t.catGridTitle;
+            document.getElementById('catGridSub').textContent = t.catGridSub;
+            document.getElementById('catQuizTitle').textContent = t.catQuizTitle;
+            document.getElementById('catQuizSub').textContent = t.catQuizSub;
+            document.getElementById('catCusTitle').textContent = t.catCusTitle;
+
+            document.getElementById('lblDifficulty').textContent = t.lblDifficulty;
+            document.getElementById('diff-easy').textContent = t.diffEasy;
+            document.getElementById('diff-medium').textContent = t.diffMedium;
+            document.getElementById('diff-hard').textContent = t.diffHard;
+
+            document.getElementById('lblSeries').textContent = t.lblSeries;
+            document.getElementById('ser-1').textContent = t.ser1;
+            document.getElementById('ser-3').textContent = t.ser3;
+            document.getElementById('ser-5').textContent = t.ser5;
+
+            document.getElementById('customBoxTitle').textContent = t.customBoxTitle;
+            document.getElementById('customExampleBtn').textContent = t.customExampleBtn;
+            document.getElementById('customLinesLbl').textContent = t.customLinesLbl;
+            document.getElementById('customStepsLbl').textContent = t.customStepsLbl;
+            document.getElementById('customAnsLbl').textContent = t.customAnsLbl;
+            document.getElementById('customOptionsLbl').textContent = t.customOptionsLbl;
+            document.getElementById('customApplyBtn').textContent = t.customApplyBtn;
+
+            document.getElementById('lblHook').textContent = t.lblHook;
+            document.getElementById('lblWatermark').textContent = t.lblWatermark;
+            document.getElementById('lblCta').textContent = t.lblCta;
+
+            const hookInput = document.getElementById('hookTextInput');
+            if (!prevLang || Object.values(i18n[prevLang].diffHooks).includes(hookInput.value.trim()) || !hookInput.value.trim()) {
+                hookInput.value = t.diffHooks[state.difficulty];
+            }
+            updateHookDisplay();
+
+            const ctaInput = document.getElementById('ctaInput');
+            if (!prevLang || ctaInput.value.trim() === i18n[prevLang].subscribeCta) {
+                ctaInput.value = t.subscribeCta;
+            }
+            updateBrandingDisplay();
+
+            const presetsContainer = document.getElementById('hookPresetsContainer');
+            presetsContainer.innerHTML = '';
+            t.hookPresets.forEach(p => {
+                const btn = document.createElement('button');
+                btn.className = 'text-[10px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition';
+                btn.textContent = p.short;
+                btn.onclick = () => setHookPreset(p.full);
+                presetsContainer.appendChild(btn);
+            });
+
+            document.getElementById('lblTheme').textContent = t.lblTheme;
+            document.getElementById('lblTimer').textContent = t.lblTimer;
+            document.getElementById('customTimerInput').placeholder = t.customTimerPlaceholder;
+            document.getElementById('lblSpeed').textContent = t.lblSpeed;
+            document.getElementById('spd-1').textContent = t.spdNormal;
+            document.getElementById('spd-fast').textContent = t.spdFast;
+
+            document.getElementById('btnGenerateLabel').textContent = t.btnGenerate;
+            document.getElementById('btnStartAnimLabel').textContent = t.btnStartAnim;
+            document.getElementById('btnRevealNowLabel').textContent = t.btnRevealNow;
+            document.getElementById('btnThumbLabel').textContent = t.btnThumb;
+
+            document.getElementById('timerStatusLabel').textContent = t.timerPrompt;
+            document.getElementById('solutionHeaderLabel').textContent = t.solutionHeader;
+            document.getElementById('finalAnswerPrefix').textContent = t.finalAnswerPrefix;
+
+            document.getElementById('formatPrefixLabel').textContent = t.formatPrefix;
+            document.getElementById('currentFormatLabel').textContent = state.aspectRatio === '9:16' ? t.format916 : t.format169;
+            document.getElementById('statusPrefixLabel').textContent = t.statusPrefix;
+            document.getElementById('playbackStateLabel').textContent = t.statusReady;
+        }
+
+        // --- DIFFICULTY & SERIES CONTROLS ---
+        function setDifficulty(level) {
+            state.difficulty = level;
+            document.querySelectorAll('.diff-btn').forEach(b => {
+                b.className = 'diff-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
+            });
+            const active = document.getElementById(`diff-${level}`);
+            if (active) {
+                active.className = 'diff-btn py-1.5 rounded-lg text-[11px] font-bold bg-sky-500 text-slate-950 transition';
+            }
+
+            const t = i18n[state.lang];
+            document.getElementById('hookTextInput').value = t.diffHooks[level];
+            updateHookDisplay();
+            document.getElementById('stageDifficultyTag').textContent = `LEVEL: ${level.toUpperCase()}`;
+
+            if (state.category !== 'custom') {
+                startFreshRun();
+            }
+        }
+
+        function setSeriesMode(count) {
+            state.seriesTotal = count;
+            state.seriesCurrent = 1;
+            document.querySelectorAll('.ser-btn').forEach(b => {
+                b.className = 'ser-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
+            });
+            const active = document.getElementById(`ser-${count}`);
+            if (active) {
+                active.className = 'ser-btn py-1.5 rounded-lg text-[11px] font-bold bg-purple-600 text-white transition';
+            }
+            updateSeriesBadge();
+        }
+
+        function updateSeriesBadge() {
+            const pill = document.getElementById('seriesCounterPill');
+            const txt = document.getElementById('seriesCounterText');
+            if (state.seriesTotal > 1) {
+                pill.classList.remove('hidden');
+                txt.textContent = `${state.seriesCurrent} / ${state.seriesTotal}`;
+            } else {
+                pill.classList.add('hidden');
+            }
+        }
+
+        function startFreshRun() {
+            state.seriesCurrent = 1;
+            updateSeriesBadge();
+            generateNewPuzzle();
+        }
+
+        // --- BILINGUAL EMOJI THEMES ---
+        const emojiThemes = [
+            { icons: ['🍎', '🍌', '🥥'], ka: ['ვაშლი', 'ბანანი', 'ქოქოსი'], en: ['Apple', 'Banana', 'Coconut'] },
+            { icons: ['🍕', '🍔', '🍟'], ka: ['პიცა', 'ბურგერი', 'ფრი'], en: ['Pizza', 'Burger', 'Fries'] },
+            { icons: ['🚀', '🛸', '🪐'], ka: ['რაკეტა', 'ხომალდი', 'პლანეტა'], en: ['Rocket', 'UFO', 'Planet'] },
+            { icons: ['💎', '👑', '🏆'], ka: ['ბრილიანტი', 'გვირგვინი', 'თასი'], en: ['Diamond', 'Crown', 'Trophy'] },
+            { icons: ['⚽', '🏀', '🎾'], ka: ['ფეხბურთი', 'კალათბურთი', 'ჩოგბურთი'], en: ['Soccer', 'Basketball', 'Tennis'] },
+            { icons: ['🍩', '🍦', '🍪'], ka: ['დონატი', 'ნაყინი', 'ორცხობილა'], en: ['Donut', 'Ice Cream', 'Cookie'] }
+        ];
+
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function buildDistractorOptions(correctVal) {
+            const num = Number(correctVal);
+            const set = new Set([String(correctVal)]);
+            if (!isNaN(num)) {
+                const offsets = [-6, -4, -3, -2, -1, 1, 2, 3, 4, 5, 7, 10];
+                while (set.size < 4) {
+                    const candidate = num + offsets[randInt(0, offsets.length - 1)];
+                    if (candidate > 0) set.add(String(candidate));
+                }
+            } else {
+                while (set.size < 4) {
+                    set.add(String(randInt(10, 99)));
+                }
+            }
+            const arr = Array.from(set);
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // --- 6 PROCEDURAL PUZZLE GENERATORS ---
+
+        function createEmojiPuzzle() {
+            const theme = emojiThemes[randInt(0, emojiThemes.length - 1)];
+            const [A, B, C] = theme.icons;
+            const mult = state.difficulty === 'hard' ? 2 : 1;
+
+            const valA = randInt(4 * mult, 11 * mult);
+            const valB = randInt(2, 7 * mult);
+            let valC = randInt(1, 6);
+            if (valC === valB) valC = valB + 1;
+
+            const eq1Result = valA * 3;
+            const eq2Result = valA + valB * 2;
+            const eq3Result = valB + valC;
+            const finalAns = valA + valB * valC;
+
+            return {
+                badge: { ka: 'სიმბოლოების პაზლი', en: 'EMOJI MATH PUZZLE' },
+                type: 'equations',
+                lines: [
+                    { text: `${A} + ${A} + ${A} = ${eq1Result}`, isQuestion: false },
+                    { text: `${A} + ${B} + ${B} = ${eq2Result}`, isQuestion: false },
+                    { text: `${B} + ${C} = ${eq3Result}`, isQuestion: false },
+                    { text: `${A} + ${B} × ${C} = ?`, isQuestion: true }
+                ],
+                steps: {
+                    ka: [
+                        `1) 1 ${theme.ka[0]} (${A}) = ${eq1Result} ÷ 3 = ${valA}`,
+                        `2) ${theme.ka[1]} (${B}) = ${valB}  |  ${theme.ka[2]} (${C}) = ${valC}`,
+                        `3) ჯერ გამრავლება: ${valA} + (${valB} × ${valC}) = ${finalAns}`
+                    ],
+                    en: [
+                        `1) 1 ${theme.en[0]} (${A}) = ${eq1Result} ÷ 3 = ${valA}`,
+                        `2) 1 ${theme.en[1]} (${B}) = ${valB}  |  1 ${theme.en[2]} (${C}) = ${valC}`,
+                        `3) Multiply first: ${valA} + (${valB} × ${valC}) = ${finalAns}`
+                    ]
+                },
+                answer: `${finalAns}`
+            };
+        }
+
+        function createSequencePuzzle() {
+            const patternType = state.difficulty === 'easy' ? 1 : randInt(1, 4);
+
+            if (patternType === 1) {
+                const start = randInt(2, 12);
+                const stepMult = state.difficulty === 'easy' ? randInt(2, 5) : randInt(2, 4);
+                const seq = [start];
+                for (let i = 1; i <= 4; i++) {
+                    seq.push(state.difficulty === 'easy' ? seq[i - 1] + stepMult : seq[i - 1] + i * stepMult);
+                }
+                const nextVal = state.difficulty === 'easy' ? seq[4] + stepMult : seq[4] + 5 * stepMult;
+                return {
+                    badge: { ka: 'რიცხვების მიმდევრობა', en: 'NUMBER SEQUENCE' },
+                    type: 'sequence',
+                    sequenceItems: [...seq, '?'],
+                    steps: {
+                        ka: state.difficulty === 'easy'
+                            ? [`ყოველ ნაბიჯზე ემატება +${stepMult}`, `${seq[4]} + ${stepMult} = ${nextVal}`]
+                            : [`სხვაობა იზრდება +${stepMult}-ით ყოველ ნაბიჯზე:`, `${seq[4]} + ${stepMult * 5} = ${nextVal}`],
+                        en: state.difficulty === 'easy'
+                            ? [`Add +${stepMult} at each step:`, `${seq[4]} + ${stepMult} = ${nextVal}`]
+                            : [`Difference increases by +${stepMult} each step:`, `${seq[4]} + ${stepMult * 5} = ${nextVal}`]
+                    },
+                    answer: `${nextVal}`
+                };
+            } else if (patternType === 2) {
+                const start = randInt(2, 5);
+                const addK = randInt(1, 3);
+                const seq = [start];
+                for (let i = 1; i <= 4; i++) seq.push(seq[i - 1] * 2 + addK);
+                const nextVal = seq[4] * 2 + addK;
+                return {
+                    badge: { ka: 'რიცხვების მიმდევრობა', en: 'NUMBER SEQUENCE' },
+                    type: 'sequence',
+                    sequenceItems: [...seq, '?'],
+                    steps: {
+                        ka: [`ფორმულა: წინა რიცხვი × 2 + ${addK}`, `${seq[4]} × 2 + ${addK} = ${nextVal}`],
+                        en: [`Rule: Previous number × 2 + ${addK}`, `${seq[4]} × 2 + ${addK} = ${nextVal}`]
+                    },
+                    answer: `${nextVal}`
+                };
+            } else if (patternType === 3) {
+                const a = randInt(1, 4);
+                const b = randInt(2, 6);
+                const seq = [a, b, a + b, b + (a + b), (a + b) + (b + a + b)];
+                const nextVal = seq[3] + seq[4];
+                return {
+                    badge: { ka: 'ლოგიკური მიმდევრობა', en: 'FIBONACCI PATTERN' },
+                    type: 'sequence',
+                    sequenceItems: [...seq, '?'],
+                    steps: {
+                        ka: [`ყოველი მომდევნო რიცხვი წინა ორის ჯამია:`, `${seq[3]} + ${seq[4]} = ${nextVal}`],
+                        en: [`Each number is the sum of previous two:`, `${seq[3]} + ${seq[4]} = ${nextVal}`]
+                    },
+                    answer: `${nextVal}`
+                };
+            } else {
+                const offset = randInt(1, 5);
+                const seq = [1, 2, 3, 4, 5].map(n => n * n + offset);
+                const nextVal = 36 + offset;
+                return {
+                    badge: { ka: 'კვადრატული მიმდევრობა', en: 'SQUARE PATTERN' },
+                    type: 'sequence',
+                    sequenceItems: [...seq, '?'],
+                    steps: {
+                        ka: [`ფორმულა: n² + ${offset}`, `6² + ${offset} = 36 + ${offset} = ${nextVal}`],
+                        en: [`Formula: n² + ${offset}`, `6² + ${offset} = 36 + ${offset} = ${nextVal}`]
+                    },
+                    answer: `${nextVal}`
+                };
+            }
+        }
+
+        function createPatternPuzzle() {
+            const variants = [
+                () => {
+                    const base = randInt(2, 5);
+                    return {
+                        badge: { ka: 'ლოგიკური ტრიუკი', en: 'VIRAL LOGIC PUZZLE' },
+                        type: 'equations',
+                        lines: [
+                            { text: `1 + ${base} = ${1 + 1 * base}`, isQuestion: false },
+                            { text: `2 + ${base + 1} = ${2 + 2 * (base + 1)}`, isQuestion: false },
+                            { text: `3 + ${base + 2} = ${3 + 3 * (base + 2)}`, isQuestion: false },
+                            { text: `7 + ${base + 6} = ?`, isQuestion: true }
+                        ],
+                        steps: {
+                            ka: [`კანონზომიერება: A + (A × B)`, `7 + (7 × ${base + 6}) = ${7 + 7 * (base + 6)}`],
+                            en: [`Hidden Rule: A + (A × B)`, `7 + (7 × ${base + 6}) = ${7 + 7 * (base + 6)}`]
+                        },
+                        answer: `${7 + 7 * (base + 6)}`
+                    };
+                },
+                () => {
+                    const qPairs = [[7, 4], [8, 3], [9, 5], [6, 2]];
+                    const qp = qPairs[randInt(0, qPairs.length - 1)];
+                    const ans = `${qp[0] - qp[1]}${qp[0] + qp[1]}`;
+                    return {
+                        badge: { ka: 'IQ ლოგიკური გამოცანა', en: 'IQ BRAIN TEASER' },
+                        type: 'equations',
+                        lines: [
+                            { text: `6 + 4 = 210`, isQuestion: false },
+                            { text: `9 + 2 = 711`, isQuestion: false },
+                            { text: `8 + 5 = 313`, isQuestion: false },
+                            { text: `${qp[0]} + ${qp[1]} = ?`, isQuestion: true }
+                        ],
+                        steps: {
+                            ka: [`პირველი ციფრი = სხვაობა (${qp[0]} - ${qp[1]} = ${qp[0] - qp[1]})`, `მომდევნო ციფრები = ჯამი (${qp[0]} + ${qp[1]} = ${qp[0] + qp[1]})`],
+                            en: [`First digit = Difference (${qp[0]} - ${qp[1]} = ${qp[0] - qp[1]})`, `Next digits = Sum (${qp[0]} + ${qp[1]} = ${qp[0] + qp[1]})`]
+                        },
+                        answer: ans
+                    };
+                }
+            ];
+            return variants[randInt(0, variants.length - 1)]();
+        }
+
+        function createOperatorPuzzle() {
+            const templates = [
+                () => {
+                    const a = randInt(4, 9);
+                    const b = randInt(2, 5);
+                    const c = randInt(2, 6);
+                    const target = a * b + c;
+                    return {
+                        eq: `${a} [ ? ] ${b} [ ? ] ${c} = ${target}`,
+                        ans: '× , +',
+                        kaStep: `ჯერ გამრავლება: (${a} × ${b}) + ${c} = ${a * b} + ${c} = ${target}`,
+                        enStep: `Multiply then add: (${a} × ${b}) + ${c} = ${a * b} + ${c} = ${target}`
+                    };
+                },
+                () => {
+                    const b = randInt(2, 5);
+                    const q = randInt(3, 8);
+                    const a = b * q;
+                    const c = randInt(2, 7);
+                    const target = q * c;
+                    return {
+                        eq: `${a} [ ? ] ${b} [ ? ] ${c} = ${target}`,
+                        ans: '÷ , ×',
+                        kaStep: `მარცხნიდან მარჯვნივ: (${a} ÷ ${b}) × ${c} = ${q} × ${c} = ${target}`,
+                        enStep: `Left to right: (${a} ÷ ${b}) × ${c} = ${q} × ${c} = ${target}`
+                    };
+                },
+                () => {
+                    const a = randInt(12, 25);
+                    const b = randInt(3, 6);
+                    const c = randInt(2, 4);
+                    const target = a - b * c;
+                    return {
+                        eq: `${a} [ ? ] ${b} [ ? ] ${c} = ${target}`,
+                        ans: '− , ×',
+                        kaStep: `მოქმედებათა თანმიმდევრობით: ${a} − (${b} × ${c}) = ${a} − ${b * c} = ${target}`,
+                        enStep: `Order of operations: ${a} − (${b} × ${c}) = ${a} − ${b * c} = ${target}`
+                    };
+                }
+            ];
+            const item = templates[randInt(0, templates.length - 1)]();
+            return {
+                badge: { ka: 'გამოტოვებული ნიშნები', en: 'MISSING OPERATORS' },
+                type: 'equations',
+                lines: [
+                    { text: { ka: 'ჩასვი სწორი ნიშნები (+  −  ×  ÷):', en: 'Insert the correct signs (+  −  ×  ÷):' }, isQuestion: false },
+                    { text: item.eq, isQuestion: true }
+                ],
+                steps: { ka: [item.kaStep], en: [item.enStep] },
+                answer: item.ans
+            };
+        }
+
+        function createGridPuzzle() {
+            const mult = randInt(2, state.difficulty === 'hard' ? 7 : 4);
+            const r1 = [randInt(2, 6), randInt(3, 8)];
+            r1.push(r1[0] * mult + r1[1]);
+
+            const r2 = [randInt(2, 7), randInt(2, 7)];
+            r2.push(r2[0] * mult + r2[1]);
+
+            const r3 = [randInt(3, 8), randInt(2, 9)];
+            const ans = r3[0] * mult + r3[1];
+            r3.push('?');
+
+            return {
+                badge: { ka: 'მაგიური 3×3 ცხრილი', en: '3×3 MAGIC GRID' },
+                type: 'grid',
+                gridCells: [...r1, ...r2, ...r3],
+                steps: {
+                    ka: [
+                        `ფორმულა თითოეულ სტრიქონში: (პირველი × ${mult}) + მეორე`,
+                        `შემოწმება: (${r1[0]} × ${mult}) + ${r1[1]} = ${r1[2]}`,
+                        `მესამე სტრიქონი: (${r3[0]} × ${mult}) + ${r3[1]} = ${ans}`
+                    ],
+                    en: [
+                        `Row Rule: (1st number × ${mult}) + 2nd number`,
+                        `Check Row 1: (${r1[0]} × ${mult}) + ${r1[1]} = ${r1[2]}`,
+                        `Row 3: (${r3[0]} × ${mult}) + ${r3[1]} = ${ans}`
+                    ]
+                },
+                answer: `${ans}`
+            };
+        }
+
+        function createQuizPuzzle() {
+            const basePuzzle = Math.random() > 0.5 ? createEmojiPuzzle() : createPatternPuzzle();
+            const options = buildDistractorOptions(basePuzzle.answer);
+            return {
+                ...basePuzzle,
+                badge: { ka: 'A / B / C / D ტესტი', en: 'A / B / C / D QUIZ' },
+                quizOptions: options
+            };
+        }
+
+        // --- UI & RENDERING LOGIC ---
+
+        function selectCategory(cat) {
+            state.category = cat;
+
+            document.querySelectorAll('.cat-tab').forEach(btn => {
+                btn.classList.remove('bg-sky-500/15', 'border-sky-500', 'text-white');
+                btn.classList.add('border-slate-800', 'bg-slate-950/60', 'text-slate-300');
+            });
+
+            const activeBtn = document.getElementById(`tab-${cat}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('border-slate-800', 'bg-slate-950/60', 'text-slate-300');
+                activeBtn.classList.add('bg-sky-500/15', 'border-sky-500', 'text-white');
+            }
+
+            const customBox = document.getElementById('customEditorBox');
+            if (cat === 'custom') {
+                customBox.classList.remove('hidden');
+                if (!document.getElementById('customLinesInput').value.trim()) {
+                    fillCustomExample(true);
+                }
+                applyCustomPuzzle();
+            } else {
+                customBox.classList.add('hidden');
+                startFreshRun();
+            }
+        }
+
+        function fillCustomExample(force = true) {
+            const linesEl = document.getElementById('customLinesInput');
+            const stepsEl = document.getElementById('customStepsInput');
+            const ansEl = document.getElementById('customAnswerInput');
+            const optEl = document.getElementById('customOptionsInput');
+
+            const isDefaultKa = stepsEl.value.includes('ჯერ გამრავლება') || stepsEl.value.includes('🍕 = 24');
+            const isDefaultEn = stepsEl.value.includes('Multiply first') || stepsEl.value.includes('1 Pizza');
+
+            if (!force && !isDefaultKa && !isDefaultEn && linesEl.value.trim() !== '') {
+                return;
+            }
+
+            linesEl.value = "🍕 + 🍕 + 🍕 = 24\n🍕 + 🍔 = 13\n🍔 - 🍟 = 2\n🍕 + 🍔 × 🍟 = ?";
+            if (state.lang === 'ka') {
+                stepsEl.value = "1) 🍕 = 24 ÷ 3 = 8  |  🍔 = 5  |  🍟 = 3\n2) ჯერ გამრავლება: 8 + (5 × 3) = 23";
+            } else {
+                stepsEl.value = "1) 🍕 = 24 ÷ 3 = 8  |  🍔 = 5  |  🍟 = 3\n2) Multiply first: 8 + (5 × 3) = 23";
+            }
+            ansEl.value = "23";
+            optEl.value = "19, 23, 28, 39";
+        }
+
+        function applyCustomPuzzle() {
+            const t = i18n[state.lang];
+            const rawLines = document.getElementById('customLinesInput').value
+                .split('\n').map(l => l.trim()).filter(Boolean);
+            const rawSteps = document.getElementById('customStepsInput').value
+                .split('\n').map(s => s.trim()).filter(Boolean);
+            const ans = document.getElementById('customAnswerInput').value.trim() || '?';
+            const rawOpts = document.getElementById('customOptionsInput').value
+                .split(',').map(o => o.trim()).filter(Boolean);
+
+            if (rawLines.length === 0) return;
+
+            const formattedLines = rawLines.map((line, idx) => ({
+                text: line,
+                isQuestion: idx === rawLines.length - 1 || line.includes('?')
+            }));
+
+            const resolvedSteps = rawSteps.length > 0 ? rawSteps : [t.customDefaultStep(ans)];
+
+            state.currentPuzzle = {
+                badge: { ka: i18n.ka.customBadge, en: i18n.en.customBadge },
+                type: 'equations',
+                lines: formattedLines,
+                steps: { ka: resolvedSteps, en: resolvedSteps },
+                answer: ans,
+                quizOptions: rawOpts.length === 4 ? rawOpts : null
+            };
+
+            renderPuzzleOnStage();
+            startAnimationSequence();
+        }
+
+        function generateNewPuzzle() {
+            if (state.category === 'emoji') {
+                state.currentPuzzle = createEmojiPuzzle();
+            } else if (state.category === 'sequence') {
+                state.currentPuzzle = createSequencePuzzle();
+            } else if (state.category === 'pattern') {
+                state.currentPuzzle = createPatternPuzzle();
+            } else if (state.category === 'operator') {
+                state.currentPuzzle = createOperatorPuzzle();
+            } else if (state.category === 'grid') {
+                state.currentPuzzle = createGridPuzzle();
+            } else if (state.category === 'quiz') {
+                state.currentPuzzle = createQuizPuzzle();
+            } else {
+                applyCustomPuzzle();
+                return;
+            }
+
+            renderPuzzleOnStage();
+            startAnimationSequence();
+        }
+
+        function generateAndRun() {
+            if (state.category === 'custom') {
+                restartSequence();
+            } else {
+                generateNewPuzzle();
+            }
+        }
+
+        function resolveLocalizedText(field) {
+            if (typeof field === 'object' && field !== null) {
+                return field[state.lang] || field.en || field.ka || '';
+            }
+            return String(field);
+        }
+
+        /**
+         * Renders the current puzzle neatly onto the recording canvas
+         */
+        function renderPuzzleOnStage() {
+            const p = state.currentPuzzle;
+            if (!p) return;
+
+            document.getElementById('categoryBadgeText').textContent = resolveLocalizedText(p.badge);
+            const board = document.getElementById('puzzleBoard');
+            board.innerHTML = '';
+
+            if (p.type === 'equations') {
+                p.lines.forEach((line, index) => {
+                    const row = document.createElement('div');
+                    row.style.animationDelay = `${index * 0.1}s`;
+                    const lineText = resolveLocalizedText(line.text);
+
+                    if (line.isQuestion) {
+                        row.className = 'animate-pop mt-1 px-4 py-3 rounded-2xl bg-gradient-to-r from-sky-500/20 via-purple-500/20 to-pink-500/20 border-2 border-sky-400/70 shadow-lg shadow-sky-500/10 text-center';
+                        row.innerHTML = `<span class="text-xl sm:text-2xl font-black tracking-wide text-white drop-shadow">${escapeHtml(lineText)}</span>`;
+                    } else {
+                        row.className = 'animate-pop px-4 py-2 rounded-2xl bg-slate-900/80 border border-slate-800/90 text-center shadow';
+                        row.innerHTML = `<span class="text-lg sm:text-xl font-extrabold tracking-wide text-slate-100">${escapeHtml(lineText)}</span>`;
+                    }
+                    board.appendChild(row);
+                });
+            } else if (p.type === 'sequence' || p.type === 'grid') {
+                const items = p.type === 'sequence' ? p.sequenceItems : p.gridCells;
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-3 gap-2 sm:gap-2.5 my-1 max-w-[310px] w-full mx-auto';
+
+                items.forEach((item, index) => {
+                    const isUnknown = item === '?';
+                    const cell = document.createElement('div');
+                    cell.style.animationDelay = `${index * 0.08}s`;
+
+                    if (isUnknown) {
+                        cell.id = 'sequenceUnknownCell';
+                        cell.className = 'animate-pop aspect-square rounded-2xl bg-gradient-to-br from-sky-500/30 to-purple-600/30 border-2 border-sky-400 flex items-center justify-center shadow-lg shadow-sky-500/20';
+                        cell.innerHTML = `<span class="text-2xl sm:text-3xl font-black text-sky-300 animate-bounce">?</span>`;
+                    } else {
+                        cell.className = 'animate-pop aspect-square rounded-2xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-center shadow-md';
+                        cell.innerHTML = `<span class="text-xl sm:text-2xl font-black text-white font-mono">${escapeHtml(String(item))}</span>`;
+                    }
+                    grid.appendChild(cell);
+                });
+
+                board.appendChild(grid);
+            }
+
+            // Render A/B/C/D Multiple-Choice Cards if present
+            if (p.quizOptions && p.quizOptions.length === 4) {
+                const letters = ['A', 'B', 'C', 'D'];
+                const quizGrid = document.createElement('div');
+                quizGrid.className = 'grid grid-cols-2 gap-2 mt-1.5';
+
+                p.quizOptions.forEach((opt, idx) => {
+                    const isCorrect = String(opt).trim() === String(p.answer).trim();
+                    const optBtn = document.createElement('div');
+                    optBtn.dataset.correct = isCorrect ? 'true' : 'false';
+                    optBtn.className = 'quiz-option-card animate-pop px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700/90 flex items-center gap-2.5 shadow transition-all duration-300';
+                    optBtn.style.animationDelay = `${0.3 + idx * 0.08}s`;
+                    optBtn.innerHTML = `
+                        <span class="w-6 h-6 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-300 font-black text-xs flex items-center justify-center shrink-0">${letters[idx]}</span>
+                        <span class="font-black text-base text-white font-mono">${escapeHtml(String(opt))}</span>
+                    `;
+                    quizGrid.appendChild(optBtn);
+                });
+                board.appendChild(quizGrid);
+            }
+        }
+
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // --- ANIMATION SEQUENCE CONTROLLER ---
+
+        function clearRunningTimers() {
+            if (state.timerInterval) {
+                clearInterval(state.timerInterval);
+                state.timerInterval = null;
+            }
+            state.revealTimeouts.forEach(t => clearTimeout(t));
+            state.revealTimeouts = [];
+        }
+
+        function restartSequence() {
+            renderPuzzleOnStage();
+            startAnimationSequence();
+        }
+
+        function formatTimerDisplay(seconds) {
+            if (seconds >= 60) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+            return `${seconds}s`;
+        }
+
+        function startAnimationSequence() {
+            clearRunningTimers();
+            const t = i18n[state.lang];
+
+            const timerContainer = document.getElementById('timerContainer');
+            const solutionContainer = document.getElementById('solutionContainer');
+            const finalAnswerBanner = document.getElementById('finalAnswerBanner');
+            const progressBar = document.getElementById('timerProgressBar');
+            const timerNum = document.getElementById('timerNumberDisplay');
+            const statusLabel = document.getElementById('timerStatusLabel');
+
+            timerContainer.classList.remove('hidden');
+            solutionContainer.classList.add('hidden');
+            finalAnswerBanner.classList.add('hidden');
+            progressBar.style.width = '100%';
+            timerNum.textContent = formatTimerDisplay(state.timerDuration);
+            timerNum.className = 'font-mono text-2xl font-black text-sky-400';
+            statusLabel.textContent = t.timerPrompt;
+            document.getElementById('playbackStateLabel').textContent = t.statusCounting;
+
+            const totalMs = state.timerDuration * 1000;
+            const startTime = Date.now();
+            let lastWholeSecond = state.timerDuration;
+            const urgentThreshold = state.timerDuration >= 30 ? 5 : 3;
+
+            state.timerInterval = setInterval(() => {
+                const elapsed = Date.now() - startTime;
+                const remainingMs = Math.max(0, totalMs - elapsed);
+                const pct = (remainingMs / totalMs) * 100;
+                const currentSec = Math.ceil(remainingMs / 1000);
+
+                progressBar.style.width = `${pct}%`;
+
+                if (currentSec !== lastWholeSecond && currentSec > 0) {
+                    lastWholeSecond = currentSec;
+                    timerNum.textContent = formatTimerDisplay(currentSec);
+
+                    if (currentSec <= urgentThreshold) {
+                        timerNum.className = 'font-mono text-2xl font-black text-rose-400 scale-110 transition-transform';
+                        statusLabel.textContent = i18n[state.lang].timerUrgent;
+                        playTickSound(true);
+                    } else if (state.timerDuration <= 15 || currentSec % 2 === 0) {
+                        playTickSound(false);
+                    }
+                }
+
+                if (remainingMs <= 0) {
+                    clearRunningTimers();
+                    timerNum.textContent = formatTimerDisplay(0);
+                    triggerSolutionReveal();
+                }
+            }, 50);
+        }
+
+        function revealImmediately() {
+            clearRunningTimers();
+            triggerSolutionReveal(true);
+        }
+
+        function triggerSolutionReveal(instant = false) {
+            const p = state.currentPuzzle;
+            if (!p) return;
+            const t = i18n[state.lang];
+
+            const timerContainer = document.getElementById('timerContainer');
+            const solutionContainer = document.getElementById('solutionContainer');
+            const stepsList = document.getElementById('solutionStepsList');
+            const finalBanner = document.getElementById('finalAnswerBanner');
+            const finalVal = document.getElementById('finalAnswerValue');
+
+            timerContainer.classList.add('hidden');
+            solutionContainer.classList.remove('hidden');
+            solutionContainer.classList.add('animate-pop');
+            stepsList.innerHTML = '';
+            finalBanner.classList.add('hidden');
+            finalVal.textContent = p.answer;
+
+            document.getElementById('playbackStateLabel').textContent = t.statusRevealing;
+
+            const localizedSteps = Array.isArray(p.steps) ? p.steps : (p.steps[state.lang] || p.steps.en);
+            const stepDelay = instant ? 0 : Math.round(900 * state.revealSpeed);
+
+            localizedSteps.forEach((stepText, idx) => {
+                const timeoutId = setTimeout(() => {
+                    const stepEl = document.createElement('div');
+                    stepEl.className = 'animate-pop px-2.5 py-1 rounded-xl bg-slate-950/90 border border-slate-800 text-xs text-sky-200';
+                    stepEl.textContent = stepText;
+                    stepsList.appendChild(stepEl);
+                    if (!instant) playStepPopSound();
+                }, idx * stepDelay);
+                state.revealTimeouts.push(timeoutId);
+            });
+
+            const finalTimeout = setTimeout(() => {
+                finalBanner.classList.remove('hidden');
+
+                // Highlight '?' cell in sequence or grid
+                const unknownCell = document.getElementById('sequenceUnknownCell');
+                if (unknownCell) {
+                    unknownCell.className = 'animate-answer aspect-square rounded-2xl bg-emerald-500 border-2 border-emerald-300 flex items-center justify-center shadow-lg shadow-emerald-500/40';
+                    unknownCell.innerHTML = `<span class="text-xl sm:text-2xl font-black text-slate-950 font-mono">${escapeHtml(p.answer)}</span>`;
+                }
+
+                // Highlight correct A/B/C/D Quiz Card
+                document.querySelectorAll('.quiz-option-card').forEach(card => {
+                    if (card.dataset.correct === 'true') {
+                        card.className = 'quiz-option-card animate-answer px-3 py-2 rounded-xl bg-emerald-500 border-2 border-emerald-200 flex items-center gap-2.5 shadow-lg shadow-emerald-500/40';
+                        card.querySelector('span:first-child').className = 'w-6 h-6 rounded-lg bg-slate-950 text-emerald-400 font-black text-xs flex items-center justify-center shrink-0';
+                        card.querySelector('span:last-child').className = 'font-black text-base text-slate-950 font-mono';
+                    } else {
+                        card.classList.add('opacity-40');
+                    }
+                });
+
+                playSuccessChime();
+                spawnConfettiBurst();
+                document.getElementById('playbackStateLabel').textContent = i18n[state.lang].statusDone;
+
+                // Auto-advance if in Multi-Puzzle Series Mode (3x or 5x)
+                if (!instant && state.seriesTotal > 1 && state.seriesCurrent < state.seriesTotal) {
+                    const nextSeriesTimeout = setTimeout(() => {
+                        state.seriesCurrent++;
+                        updateSeriesBadge();
+                        generateNewPuzzle();
+                    }, 2800);
+                    state.revealTimeouts.push(nextSeriesTimeout);
+                }
+            }, localizedSteps.length * stepDelay + (instant ? 0 : 250));
+
+            state.revealTimeouts.push(finalTimeout);
+        }
+
+        // --- THUMBNAIL PNG SNAPSHOT & DIRECT VIDEO RECORDER ---
+
+        function captureThumbnailPNG() {
+            const p = state.currentPuzzle;
+            if (!p) return;
+
+            const isVertical = state.aspectRatio === '9:16';
+            const width = isVertical ? 1080 : 1920;
+            const height = isVertical ? 1920 : 1080;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+
+            const bgMap = {
+                cyber: '#090d16',
+                purple: '#11071f',
+                gold: '#120f07',
+                matrix: '#04120a',
+                crimson: '#17070c',
+                dark: '#050507'
+            };
+            const accentMap = {
+                cyber: '#38bdf8',
+                purple: '#c084fc',
+                gold: '#fbbf24',
+                matrix: '#10b981',
+                crimson: '#fb7185',
+                dark: '#94a3b8'
+            };
+
+            const bg = bgMap[state.stageTheme] || '#090d16';
+            const accent = accentMap[state.stageTheme] || '#38bdf8';
+
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, width, height);
+
+            // Subtle Grid
+            ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+            ctx.lineWidth = 2;
+            for (let x = 0; x < width; x += 64) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+            }
+            for (let y = 0; y < height; y += 64) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+            }
+
+            // Outer Glowing Frame Border
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 10;
+            ctx.strokeRect(24, 24, width - 48, height - 48);
+
+            // Hook Title
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.font = `900 ${isVertical ? 64 : 74}px "Noto Sans Georgian", "Inter", sans-serif`;
+            const hookText = document.getElementById('stageHookText').textContent;
+            ctx.fillText(hookText.slice(0, 38), width / 2, isVertical ? 260 : 180);
+
+            // Puzzle Lines
+            const startY = isVertical ? 520 : 340;
+            const gapY = isVertical ? 150 : 115;
+
+            if (p.type === 'equations') {
+                p.lines.forEach((line, i) => {
+                    const y = startY + i * gapY;
+                    const txt = resolveLocalizedText(line.text);
+                    ctx.fillStyle = line.isQuestion ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.85)';
+                    ctx.fillRect(width * 0.12, y - 75, width * 0.76, 115);
+                    ctx.strokeStyle = line.isQuestion ? accent : '#334155';
+                    ctx.lineWidth = line.isQuestion ? 5 : 2;
+                    ctx.strokeRect(width * 0.12, y - 75, width * 0.76, 115);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `900 ${isVertical ? 62 : 56}px "Noto Sans Georgian", "Inter", sans-serif`;
+                    ctx.fillText(txt, width / 2, y);
+                });
+            } else {
+                const items = p.type === 'sequence' ? p.sequenceItems : p.gridCells;
+                const cols = 3;
+                const cellSize = isVertical ? 210 : 155;
+                const gridW = cols * cellSize + 40;
+                const originX = (width - gridW) / 2;
+                const originY = isVertical ? 460 : 280;
+
+                items.forEach((val, idx) => {
+                    const col = idx % 3;
+                    const row = Math.floor(idx / 3);
+                    const cx = originX + col * (cellSize + 20);
+                    const cy = originY + row * (cellSize + 20);
+
+                    ctx.fillStyle = val === '?' ? 'rgba(56,189,248,0.28)' : '#0f172a';
+                    ctx.fillRect(cx, cy, cellSize, cellSize);
+                    ctx.strokeStyle = val === '?' ? accent : '#334155';
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(cx, cy, cellSize, cellSize);
+
+                    ctx.fillStyle = val === '?' ? accent : '#ffffff';
+                    ctx.font = `900 ${isVertical ? 76 : 62}px "Space Grotesk", sans-serif`;
+                    ctx.fillText(String(val), cx + cellSize / 2, cy + cellSize / 2 + 24);
+                });
+            }
+
+            // Watermark Footer
+            ctx.fillStyle = 'rgba(255,255,255,0.6)';
+            ctx.font = '700 32px "Inter", sans-serif';
+            ctx.fillText(document.getElementById('watermarkInput').value, width / 2, height - 80);
+
+            const link = document.createElement('a');
+            link.download = `math-puzzle-thumbnail-${Date.now()}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+
+            showCreatorToast(i18n[state.lang].toastThumbSaved);
+        }
+
+        async function toggleDirectVideoExport() {
+            const t = i18n[state.lang];
+            const btnLabel = document.getElementById('directRecordLabel');
+
+            if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+                state.mediaRecorder.stop();
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { frameRate: 60 },
+                    audio: true
+                });
+
+                state.recordedChunks = [];
+                const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+                state.mediaRecorder = recorder;
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) {
+                        state.recordedChunks.push(e.data);
+                    }
+                };
+
+                recorder.onstop = () => {
+                    stream.getTracks().forEach(track => track.stop());
+                    const blob = new Blob(state.recordedChunks, { type: 'video/webm' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `math-puzzle-video-${Date.now()}.webm`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+
+                    state.mediaRecorder = null;
+                    btnLabel.textContent = i18n[state.lang].directRecord;
+                    showCreatorToast(i18n[state.lang].toastRecSaved);
+                };
+
+                recorder.start();
+                btnLabel.textContent = t.directRecordStop;
+                showCreatorToast(t.toastRecStarted);
+                enterRecordMode();
+            } catch (err) {
+                // User cancelled screen picker
+            }
+        }
+
+        // --- THEME, BRANDING & RECORD MODE CONTROLS ---
+
+        function setStageTheme(themeKey) {
+            state.stageTheme = themeKey;
+            const stage = document.getElementById('videoStage');
+            const orb1 = document.getElementById('orb1');
+            const orb2 = document.getElementById('orb2');
+
+            document.querySelectorAll('.thm-btn').forEach(btn => {
+                btn.className = 'thm-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
+            });
+            const activeBtn = document.getElementById(`thm-${themeKey}`);
+            if (activeBtn) {
+                activeBtn.className = 'thm-btn py-1.5 px-1.5 rounded-lg text-[11px] font-bold bg-sky-500 text-slate-950 transition';
+            }
+
+            if (themeKey === 'cyber') {
+                stage.style.backgroundColor = '#090d16';
+                stage.style.borderColor = 'rgba(56, 189, 248, 0.5)';
+                orb1.className = 'bg-orb pointer-events-none absolute -top-20 -left-20 w-64 h-64 rounded-full bg-sky-500/20 blur-3xl';
+                orb2.className = 'bg-orb pointer-events-none absolute -bottom-24 -right-20 w-72 h-72 rounded-full bg-purple-600/20 blur-3xl';
+            } else if (themeKey === 'purple') {
+                stage.style.backgroundColor = '#11071f';
+                stage.style.borderColor = 'rgba(192, 132, 252, 0.6)';
+                orb1.className = 'bg-orb pointer-events-none absolute -top-20 -left-20 w-64 h-64 rounded-full bg-fuchsia-500/25 blur-3xl';
+                orb2.className = 'bg-orb pointer-events-none absolute -bottom-24 -right-20 w-72 h-72 rounded-full bg-indigo-500/25 blur-3xl';
+            } else if (themeKey === 'gold') {
+                stage.style.backgroundColor = '#120f07';
+                stage.style.borderColor = 'rgba(251, 191, 36, 0.6)';
+                orb1.className = 'bg-orb pointer-events-none absolute -top-20 -left-20 w-64 h-64 rounded-full bg-amber-500/20 blur-3xl';
+                orb2.className = 'bg-orb pointer-events-none absolute -bottom-24 -right-20 w-72 h-72 rounded-full bg-orange-600/20 blur-3xl';
+            } else if (themeKey === 'matrix') {
+                stage.style.backgroundColor = '#04120a';
+                stage.style.borderColor = 'rgba(16, 185, 129, 0.6)';
+                orb1.className = 'bg-orb pointer-events-none absolute -top-20 -left-20 w-64 h-64 rounded-full bg-emerald-500/20 blur-3xl';
+                orb2.className = 'bg-orb pointer-events-none absolute -bottom-24 -right-20 w-72 h-72 rounded-full bg-teal-600/20 blur-3xl';
+            } else if (themeKey === 'crimson') {
+                stage.style.backgroundColor = '#17070c';
+                stage.style.borderColor = 'rgba(251, 113, 133, 0.6)';
+                orb1.className = 'bg-orb pointer-events-none absolute -top-20 -left-20 w-64 h-64 rounded-full bg-rose-500/25 blur-3xl';
+                orb2.className = 'bg-orb pointer-events-none absolute -bottom-24 -right-20 w-72 h-72 rounded-full bg-orange-500/20 blur-3xl';
+            } else {
+                stage.style.backgroundColor = '#050507';
+                stage.style.borderColor = 'rgba(148, 163, 184, 0.35)';
+                orb1.className = 'bg-orb pointer-events-none absolute -top-20 -left-20 w-64 h-64 rounded-full bg-slate-500/10 blur-3xl';
+                orb2.className = 'bg-orb pointer-events-none absolute -bottom-24 -right-20 w-72 h-72 rounded-full bg-slate-400/10 blur-3xl';
+            }
+        }
+
+        function setHookPreset(text) {
+            document.getElementById('hookTextInput').value = text;
+            updateHookDisplay();
+        }
+
+        function updateHookDisplay() {
+            const val = document.getElementById('hookTextInput').value.trim();
+            document.getElementById('stageHookText').textContent = val || i18n[state.lang].defaultHook;
+        }
+
+        function updateBrandingDisplay() {
+            const wm = document.getElementById('watermarkInput').value.trim();
+            const cta = document.getElementById('ctaInput').value.trim();
+            document.getElementById('stageWatermarkDisplay').textContent = wm || '@MathPuzzleStudio';
+            document.getElementById('subscribeCtaLabel').textContent = cta || i18n[state.lang].subscribeCta;
+        }
+
+        function setTimerDuration(sec) {
+            state.timerDuration = sec;
+            document.querySelectorAll('.dur-btn').forEach(b => {
+                b.className = 'dur-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+            });
+            const active = document.getElementById(`dur-${sec}`);
+            if (active) {
+                active.className = 'dur-btn py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition';
+            }
+            const customInput = document.getElementById('customTimerInput');
+            if (customInput && ![5, 10, 15, 30, 60].includes(sec)) {
+                customInput.value = sec;
+            } else if (customInput) {
+                customInput.value = '';
+            }
+            startAnimationSequence();
+        }
+
+        function applyCustomTimerInput() {
+            const input = document.getElementById('customTimerInput');
+            const val = parseInt(input.value, 10);
+            if (!isNaN(val) && val >= 3 && val <= 600) {
+                setTimerDuration(val);
+            }
+        }
+
+        function setRevealSpeed(speed) {
+            state.revealSpeed = speed;
+            document.getElementById('spd-1').className = speed === 1
+                ? 'spd-btn py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white transition'
+                : 'spd-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+            document.getElementById('spd-fast').className = speed !== 1
+                ? 'spd-btn py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white transition'
+                : 'spd-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+        }
+
+        function setAspectRatio(ratio) {
+            state.aspectRatio = ratio;
+            const t = i18n[state.lang];
+            const stage = document.getElementById('videoStage');
+            const btn916 = document.getElementById('ratio916Btn');
+            const btn169 = document.getElementById('ratio169Btn');
+            const formatLabel = document.getElementById('currentFormatLabel');
+
+            if (ratio === '9:16') {
+                stage.classList.remove('frame-16-9');
+                stage.classList.add('frame-9-16');
+                btn916.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-950 shadow';
+                btn169.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+                formatLabel.textContent = t.format916;
+            } else {
+                stage.classList.remove('frame-9-16');
+                stage.classList.add('frame-16-9');
+                btn169.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-950 shadow';
+                btn916.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+                formatLabel.textContent = t.format169;
+            }
+        }
+
+        function enterRecordMode() {
+            state.isRecordMode = true;
+            initAudio();
+
+            document.getElementById('topNavbar').classList.add('hidden');
+            document.getElementById('controlPanel').classList.add('hidden');
+            document.getElementById('stageHelperText').classList.add('hidden');
+            document.getElementById('recordExitBar').classList.remove('hidden');
+
+            const main = document.getElementById('mainWorkspace');
+            main.className = 'min-h-screen w-full flex items-center justify-center p-3 sm:p-6 bg-[#04060a]';
+
+            const stageCol = document.getElementById('stageColumn');
+            stageCol.className = 'flex flex-col items-center justify-center w-full';
+
+            restartSequence();
+        }
+
+        function exitRecordMode() {
+            state.isRecordMode = false;
+
+            document.getElementById('topNavbar').classList.remove('hidden');
+            document.getElementById('controlPanel').classList.remove('hidden');
+            document.getElementById('stageHelperText').classList.remove('hidden');
+            document.getElementById('recordExitBar').classList.add('hidden');
+
+            const main = document.getElementById('mainWorkspace');
+            main.className = 'flex-1 max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start';
+
+            const stageCol = document.getElementById('stageColumn');
+            stageCol.className = 'lg:col-span-7 flex flex-col items-center justify-center w-full';
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && state.isRecordMode) {
+                exitRecordMode();
+            } else if (e.key === ' ' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+                e.preventDefault();
+                restartSequence();
+            } else if ((e.key === 'n' || e.key === 'N') && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+                e.preventDefault();
+                generateAndRun();
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            applyTranslations();
+            generateNewPuzzle();
+        });
+    </script>
+</body>
+</html>
